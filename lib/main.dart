@@ -18,7 +18,7 @@ class _HunterState extends State<Hunter> {
  final base=TextEditingController();
  final formats=<String>{'mkv','mp4'};
  final links=<String>{};
- String query='';
+ int pages=0;
  bool busy=false;
  bool crawling=false;
  bool paused=false;
@@ -48,7 +48,7 @@ class _HunterState extends State<Hunter> {
  if(busy)return;
  final uri=Uri.tryParse(base.text.trim());
  if(uri==null || uri.scheme!='https' || uri.host.isEmpty || uri.userInfo.isNotEmpty){setState(()=>status=tr('Enter a valid HTTPS URL','آدرس HTTPS معتبر وارد کنید'));return;}
- setState((){busy=true;crawling=true;paused=false;cancelled=false;});
+ setState((){busy=true;crawling=true;paused=false;cancelled=false;pages=0;links.clear();status='';});
  final client=http.Client();
  try {
  final pending=<Uri>[uri.removeFragment()];
@@ -60,6 +60,7 @@ class _HunterState extends State<Hunter> {
  if(cancelled || !mounted)break;
  final page=pending.removeAt(0);
  if(!seen.add(page))continue;
+ if(mounted)setState(()=>pages=seen.length);
  if(mounted)setState(()=>status=tr('Pages: ${seen.length} | Links: ${found.length}','صفحات: ${seen.length} | لینک‌ها: ${found.length}'));
  try {
  final request=http.Request('GET',page)..followRedirects=false;
@@ -73,6 +74,7 @@ class _HunterState extends State<Hunter> {
  }
  final source=utf8.decode(bytes,allowMalformed:true);
  found.addAll(extractLinks(source,page,formats));
+ if(mounted)setState(()=>links.addAll(found));
  for(final a in html.parse(source).querySelectorAll('a[href]')){
  final raw=a.attributes['href'];
  if(raw==null)continue;
@@ -106,24 +108,46 @@ class _HunterState extends State<Hunter> {
  if(mounted)setState(()=>status=path==null?tr('Cancelled','لغو شد'):tr('Saved','ذخیره شد'));
  }catch(e){if(mounted)setState(()=>status=e.toString());}
  }
- @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('LinkHunter'),actions:[TextButton(onPressed:()=>setState(()=>persian=!persian),child:Text(persian?'EN':'فارسی'))]),body:Directionality(textDirection:persian?TextDirection.rtl:TextDirection.ltr,child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
- Text(tr('Extract URLs from authorized pages or HTML files','استخراج لینک از صفحات یا فایل‌های HTML مجاز')),
- TextField(enabled:!busy,controller:base,decoration:InputDecoration(labelText:tr('Base URL','آدرس اصلی سایت'),hintText:'https://example.org')),
- Wrap(children:[for(final f in ['mkv','mp4']) FilterChip(label:Text(f.toUpperCase()),selected:formats.contains(f),onSelected:busy?null:(v)=>setState(()=>v?formats.add(f):formats.remove(f)))]),
- FilledButton(onPressed:busy||formats.isEmpty?null:scan,child:Text(tr('Import HTML','انتخاب فایل HTML'))),
- FilledButton(onPressed:busy||formats.isEmpty?null:scanUrl,child:Text(tr('Scan authorized URL','اسکن آدرس مجاز'))),
+ @override
+ Widget build(BuildContext context) {
+ return Directionality(
+ textDirection:persian?TextDirection.rtl:TextDirection.ltr,
+ child:Scaffold(
+ appBar:AppBar(title:const Text('LinkHunter'),actions:[
+ TextButton(onPressed:()=>setState(()=>persian=!persian),child:Text(persian?'EN':'فارسی')),
+ PopupMenuButton<String>(enabled:!busy,onSelected:(value){if(value=='html'){scan();}else{restore();}},itemBuilder:(context)=>[
+ PopupMenuItem(value:'html',child:Text(tr('Import HTML','انتخاب فایل HTML'))),
+ PopupMenuItem(value:'restore',child:Text(tr('Restore last scan','بازیابی آخرین اسکن'))),
+ ]),
+ ]),
+ body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:760),child:LayoutBuilder(builder:(context,constraints)=>SingleChildScrollView(
+ padding:const EdgeInsets.all(16),
+ child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+ TextField(enabled:!busy,controller:base,keyboardType:TextInputType.url,textDirection:TextDirection.ltr,decoration:InputDecoration(labelText:tr('Website URL','آدرس سایت'),hintText:'https://example.org',border:const OutlineInputBorder(),prefixIcon:const Icon(Icons.link))),
+ const SizedBox(height:12),
+ Wrap(spacing:8,children:[for(final f in ['mkv','mp4']) FilterChip(label:Text(f.toUpperCase()),selected:formats.contains(f),onSelected:busy?null:(v)=>setState(()=>v?formats.add(f):formats.remove(f)))]),
+ const SizedBox(height:12),
+ FilledButton.icon(onPressed:busy||formats.isEmpty?null:scanUrl,icon:const Icon(Icons.search),label:Text(tr('Extract links','شروع استخراج لینک‌ها'))),
  if(busy)const LinearProgressIndicator(),
  if(crawling)Wrap(children:[
  TextButton(onPressed:cancelled?null:()=>setState(()=>paused=!paused),child:Text(paused?tr('Resume','ادامه'):tr('Pause','توقف موقت'))),
- TextButton(onPressed:cancelled?null:()=>setState((){cancelled=true;paused=false;}),child:Text(tr('Cancel','لغو اسکن'))),
+ TextButton(onPressed:cancelled?null:()=>setState((){cancelled=true;paused=false;}),child:Text(tr('Stop','توقف اسکن'))),
  ]),
- Text('${links.length} ${tr('links','لینک')}'),
- TextButton(onPressed:busy?null:restore,child:Text(tr('Restore last scan','بازیابی اسکن قبلی'))),
- Text(status),
- FilledButton(onPressed:links.isEmpty||busy?null:save,child:Text(tr('Export TXT','ذخیره فایل متنی'))),
- TextButton(onPressed:links.isEmpty||busy?null:() async {final ordered=links.toList();await Clipboard.setData(ClipboardData(text:ordered.join('\n')));if(mounted)setState(()=>status=tr('Copied','لینک‌ها کپی شدند'));},child:Text(tr('Copy all','کپی همه لینک‌ها'))),
- TextButton(onPressed:busy?null:()=>setState(links.clear),child:Text(tr('Clear','پاک کردن'))),
- TextField(onChanged:(value)=>setState(()=>query=value),decoration:InputDecoration(labelText:tr('Search results','جستجو در نتایج'))),
- Expanded(child:Builder(builder:(context){final filtered=links.where((link)=>link.toLowerCase().contains(query.toLowerCase())).toList();return ListView.builder(itemCount:filtered.length,itemBuilder:(context,index)=>ListTile(title:SelectableText(filtered[index])));}))
- ]))));
+ const SizedBox(height:12),
+ Row(children:[
+ Expanded(child:Text(tr('Pages: $pages','صفحات: $pages'))),
+ Expanded(child:Text(tr('Links: ${links.length}','لینک‌ها: ${links.length}'))),
+ ]),
+ if(status.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text(status)),
+ const SizedBox(height:8),
+ SizedBox(height:(constraints.maxHeight*0.4).clamp(140.0,480.0).toDouble(),child:Card(child:links.isEmpty?Center(child:Text(tr('Extracted links appear here','لینک‌های استخراج‌شده اینجا نمایش داده می‌شوند'))):ListView.builder(itemCount:links.length,itemBuilder:(context,index)=>ListTile(title:SelectableText(links.elementAt(index),textDirection:TextDirection.ltr))))),
+ const SizedBox(height:12),
+ Wrap(spacing:8,runSpacing:8,children:[
+ FilledButton.icon(onPressed:links.isEmpty||busy?null:save,icon:const Icon(Icons.download),label:Text(tr('Save TXT','ذخیره TXT'))),
+ OutlinedButton.icon(onPressed:links.isEmpty||busy?null:() async {await Clipboard.setData(ClipboardData(text:links.join('\n')));if(mounted)setState(()=>status=tr('Copied','لینک‌ها کپی شدند'));},icon:const Icon(Icons.copy),label:Text(tr('Copy all','کپی همه'))),
+ ]),
+ ]),
+ ))))),
+ ));
+ }
 }
