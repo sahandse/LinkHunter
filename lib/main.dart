@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'package:flutter/services.dart';
-import 'dart:typed_data';
 // Keep the legacy Material export for compatibility with older Flutter SDKs.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -53,7 +52,7 @@ class _HunterState extends State<Hunter> {
  }
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('LinkHunter'),actions:[TextButton(onPressed:()=>setState(()=>persian=!persian),child:Text(persian?'EN':'فارسی'))]),body:Directionality(textDirection:persian?TextDirection.rtl:TextDirection.ltr,child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
  Text(tr('Extract URLs from authorized local HTML files','استخراج لینک از فایل‌های HTML مجاز')),
- TextField(controller:base,decoration:const InputDecoration(labelText:tr('Base URL','آدرس اصلی سایت'),hintText:'https://example.org')),
+ TextField(controller:base,decoration:InputDecoration(labelText:tr('Base URL','آدرس اصلی سایت'),hintText:'https://example.org')),
  Wrap(children:[for(final f in ['mkv','mp4']) FilterChip(label:Text(f.toUpperCase()),selected:formats.contains(f),onSelected:busy?null:(v)=>setState(()=>v?formats.add(f):formats.remove(f)))]),
  FilledButton(onPressed:busy||formats.isEmpty?null:scan,child:Text(tr('Import HTML','انتخاب فایل HTML'))),
  if(busy)const LinearProgressIndicator(),
