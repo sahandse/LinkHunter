@@ -20,6 +20,9 @@ class _HunterState extends State<Hunter> {
  final links=<String>{};
  String query='';
  bool busy=false;
+ bool crawling=false;
+ bool paused=false;
+ bool cancelled=false;
  bool persian=true;
  String tr(String en,String fa)=>persian?fa:en;
  String status='';
@@ -45,13 +48,15 @@ class _HunterState extends State<Hunter> {
  if(busy)return;
  final uri=Uri.tryParse(base.text.trim());
  if(uri==null || uri.scheme!='https' || uri.host.isEmpty || uri.userInfo.isNotEmpty){setState(()=>status=tr('Enter a valid HTTPS URL','آدرس HTTPS معتبر وارد کنید'));return;}
- setState(()=>busy=true);
+ setState((){busy=true;crawling=true;paused=false;cancelled=false;});
  final client=http.Client();
  try {
  final pending=<Uri>[uri.removeFragment()];
  final seen=<Uri>{};
  final found=<String>{};
- while(pending.isNotEmpty && seen.length<100){
+ while(pending.isNotEmpty && seen.length<100 && !cancelled && mounted){
+ while(paused && !cancelled && mounted){await Future<void>.delayed(const Duration(milliseconds:200));}
+ if(cancelled || !mounted)break;
  final page=pending.removeAt(0);
  if(!seen.add(page))continue;
  if(mounted)setState(()=>status=tr('Pages: ${seen.length} | Links: ${found.length}','صفحات: ${seen.length} | لینک‌ها: ${found.length}'));
@@ -80,9 +85,9 @@ class _HunterState extends State<Hunter> {
  final prefs=await SharedPreferences.getInstance();
  await prefs.setStringList('lastLinks',found.toList());
  await prefs.setInt('lastCount',found.length);
- if(mounted)setState((){links.clear();links.addAll(found);status=tr('Found: ${found.length}','تعداد لینک‌ها: ${found.length}');});
+ if(mounted)setState((){links.clear();links.addAll(found);status=cancelled?tr('Cancelled: ${found.length} links retained','لغو شد؛ ${found.length} لینک حفظ شد'):tr('Found: ${found.length}','تعداد لینک‌ها: ${found.length}');});
  }catch(e){if(mounted)setState(()=>status=e.toString());}
- finally{client.close();if(mounted)setState(()=>busy=false);}
+ finally{client.close();if(mounted)setState((){busy=false;crawling=false;paused=false;});}
  }
  Future<void> restore() async {
  final prefs=await SharedPreferences.getInstance();
@@ -102,6 +107,10 @@ class _HunterState extends State<Hunter> {
  FilledButton(onPressed:busy||formats.isEmpty?null:scan,child:Text(tr('Import HTML','انتخاب فایل HTML'))),
  FilledButton(onPressed:busy||formats.isEmpty?null:scanUrl,child:Text(tr('Scan authorized URL','اسکن آدرس مجاز'))),
  if(busy)const LinearProgressIndicator(),
+ if(crawling)Wrap(children:[
+ TextButton(onPressed:cancelled?null:()=>setState(()=>paused=!paused),child:Text(paused?tr('Resume','ادامه'):tr('Pause','توقف موقت'))),
+ TextButton(onPressed:cancelled?null:()=>setState((){cancelled=true;paused=false;}),child:Text(tr('Cancel','لغو اسکن'))),
+ ]),
  Text('${links.length} ${tr('links','لینک')}'),
  TextButton(onPressed:busy?null:restore,child:Text(tr('Restore last scan','بازیابی اسکن قبلی'))),
  Text(status),
