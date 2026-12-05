@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/services.dart';
 import 'dart:typed_data';
 // Keep the legacy Material export for compatibility with older Flutter SDKs.
 // ignore: deprecated_member_use
@@ -40,18 +41,18 @@ class _HunterState extends State<Hunter> {
  }
  Future<void> restore() async {
  final prefs=await SharedPreferences.getInstance();
- if(mounted)setState((){links.addAll(prefs.getStringList('lastLinks')??[]);status='Last scan restored';});
+ if(mounted)setState((){links.addAll(prefs.getStringList('lastLinks')??[]);status=tr('Last scan restored','اسکن قبلی بازیابی شد');});
  }
  Future<void> save() async {
  try{
  final sorted=links.toList()..sort();
  final path=await FilePicker.platform.saveFile(fileName:'links.txt',bytes:Uint8List.fromList(utf8.encode(sorted.join('\n'))));
- if(mounted)setState(()=>status=path==null?'Cancelled':'Saved');
+ if(mounted)setState(()=>status=path==null?tr('Cancelled','لغو شد'):tr('Saved','ذخیره شد'));
  }catch(e){if(mounted)setState(()=>status=e.toString());}
  }
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('LinkHunter'),actions:[TextButton(onPressed:()=>setState(()=>persian=!persian),child:Text(persian?'EN':'فارسی'))]),body:Directionality(textDirection:persian?TextDirection.rtl:TextDirection.ltr,child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
  Text(tr('Extract URLs from authorized local HTML files','استخراج لینک از فایل‌های HTML مجاز')),
- TextField(controller:base,decoration:const InputDecoration(labelText:'Base URL',hintText:'https://example.org')),
+ TextField(controller:base,decoration:const InputDecoration(labelText:tr('Base URL','آدرس اصلی سایت'),hintText:'https://example.org')),
  Wrap(children:[for(final f in ['mkv','mp4']) FilterChip(label:Text(f.toUpperCase()),selected:formats.contains(f),onSelected:busy?null:(v)=>setState(()=>v?formats.add(f):formats.remove(f)))]),
  FilledButton(onPressed:busy||formats.isEmpty?null:scan,child:Text(tr('Import HTML','انتخاب فایل HTML'))),
  if(busy)const LinearProgressIndicator(),
@@ -59,6 +60,7 @@ class _HunterState extends State<Hunter> {
  TextButton(onPressed:busy?null:restore,child:Text(tr('Restore last scan','بازیابی اسکن قبلی'))),
  Text(status),
  FilledButton(onPressed:links.isEmpty||busy?null:save,child:Text(tr('Export TXT','ذخیره فایل متنی'))),
+ TextButton(onPressed:links.isEmpty||busy?null:() async {final sorted=links.toList()..sort();await Clipboard.setData(ClipboardData(text:sorted.join('\n')));if(mounted)setState(()=>status=tr('Copied','لینک‌ها کپی شدند'));},child:Text(tr('Copy all','کپی همه لینک‌ها'))),
  TextButton(onPressed:busy?null:()=>setState(links.clear),child:Text(tr('Clear','پاک کردن'))),
  Expanded(child:ListView.builder(itemCount:links.length,itemBuilder:(context,index)=>ListTile(title:SelectableText(links.elementAt(index)))))
  ]))));
