@@ -34,8 +34,8 @@ class _HunterState extends State<Hunter> {
  for(final file in picked.files){if(file.bytes!=null){found.addAll(extractLinks(utf8.decode(file.bytes!,allowMalformed:true),uri,formats));}}
  final prefs=await SharedPreferences.getInstance();
  await prefs.setInt('lastCount',found.length);
- await prefs.setStringList('lastLinks',found.toList()..sort());
- if(mounted)setState((){links.addAll(found);status='Found: ${found.length}';});
+ await prefs.setStringList('lastLinks',found.toList());
+ if(mounted)setState((){links.addAll(found);status=tr('Found: ${found.length}','تعداد لینک‌های پیدا شده: ${found.length}');});
  }catch(e){if(mounted)setState(()=>status=e.toString());}
  finally{if(mounted)setState(()=>busy=false);}
  }
@@ -45,7 +45,7 @@ class _HunterState extends State<Hunter> {
  }
  Future<void> save() async {
  try{
- final sorted=links.toList()..sort();
+ final sorted=links.toList();
  final path=await FilePicker.platform.saveFile(fileName:'links.txt',bytes:Uint8List.fromList(utf8.encode(sorted.join('\n'))));
  if(mounted)setState(()=>status=path==null?tr('Cancelled','لغو شد'):tr('Saved','ذخیره شد'));
  }catch(e){if(mounted)setState(()=>status=e.toString());}
@@ -60,7 +60,7 @@ class _HunterState extends State<Hunter> {
  TextButton(onPressed:busy?null:restore,child:Text(tr('Restore last scan','بازیابی اسکن قبلی'))),
  Text(status),
  FilledButton(onPressed:links.isEmpty||busy?null:save,child:Text(tr('Export TXT','ذخیره فایل متنی'))),
- TextButton(onPressed:links.isEmpty||busy?null:() async {final sorted=links.toList()..sort();await Clipboard.setData(ClipboardData(text:sorted.join('\n')));if(mounted)setState(()=>status=tr('Copied','لینک‌ها کپی شدند'));},child:Text(tr('Copy all','کپی همه لینک‌ها'))),
+ TextButton(onPressed:links.isEmpty||busy?null:() async {final sorted=links.toList();await Clipboard.setData(ClipboardData(text:sorted.join('\n')));if(mounted)setState(()=>status=tr('Copied','لینک‌ها کپی شدند'));},child:Text(tr('Copy all','کپی همه لینک‌ها'))),
  TextButton(onPressed:busy?null:()=>setState(links.clear),child:Text(tr('Clear','پاک کردن'))),
  Expanded(child:ListView.builder(itemCount:links.length,itemBuilder:(context,index)=>ListTile(title:SelectableText(links.elementAt(index)))))
  ]))));
