@@ -53,6 +53,7 @@ class _HunterState extends State<Hunter> {
  try {
  final pending=<Uri>[uri.removeFragment()];
  final seen=<Uri>{};
+ int failed=0;
  final found=<String>{};
  while(pending.isNotEmpty && seen.length<100 && !cancelled && mounted){
  while(paused && !cancelled && mounted){await Future<void>.delayed(const Duration(milliseconds:200));}
@@ -60,6 +61,7 @@ class _HunterState extends State<Hunter> {
  final page=pending.removeAt(0);
  if(!seen.add(page))continue;
  if(mounted)setState(()=>status=tr('Pages: ${seen.length} | Links: ${found.length}','صفحات: ${seen.length} | لینک‌ها: ${found.length}'));
+ try {
  final request=http.Request('GET',page)..followRedirects=false;
  request.headers['Accept']='text/html';
  final response=await client.send(request).timeout(const Duration(seconds:20));
@@ -80,12 +82,16 @@ class _HunterState extends State<Hunter> {
  if(path.split('/').last.contains('.') && !['.html','.htm','.php','.aspx'].any((ext)=>path.endsWith(ext)))continue;
  if(pending.length<1000)pending.add(next);
  }
- if(pending.isNotEmpty)await Future<void>.delayed(const Duration(seconds:2));
+ }catch(e){
+ failed++;
+ if(mounted)setState(()=>status=tr('Skipped pages: $failed','صفحات ناموفق: $failed'));
+ }
+ if(pending.isNotEmpty && !cancelled)await Future<void>.delayed(const Duration(seconds:2));
  }
  final prefs=await SharedPreferences.getInstance();
  await prefs.setStringList('lastLinks',found.toList());
  await prefs.setInt('lastCount',found.length);
- if(mounted)setState((){links.clear();links.addAll(found);status=cancelled?tr('Cancelled: ${found.length} links retained','لغو شد؛ ${found.length} لینک حفظ شد'):tr('Found: ${found.length}','تعداد لینک‌ها: ${found.length}');});
+ if(mounted)setState((){links.clear();links.addAll(found);status=cancelled?tr('Cancelled: ${found.length} links retained','لغو شد؛ ${found.length} لینک حفظ شد'):tr('Found: ${found.length} | Failed: $failed','تعداد لینک‌ها: ${found.length} | صفحات ناموفق: $failed');});
  }catch(e){if(mounted)setState(()=>status=e.toString());}
  finally{client.close();if(mounted)setState((){busy=false;crawling=false;paused=false;});}
  }
