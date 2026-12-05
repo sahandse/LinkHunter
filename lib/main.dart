@@ -17,6 +17,7 @@ class _HunterState extends State<Hunter> {
  final base=TextEditingController();
  final formats=<String>{'mkv','mp4'};
  final links=<String>{};
+ String query='';
  bool busy=false;
  bool persian=true;
  String tr(String en,String fa)=>persian?fa:en;
@@ -62,6 +63,7 @@ class _HunterState extends State<Hunter> {
  FilledButton(onPressed:links.isEmpty||busy?null:save,child:Text(tr('Export TXT','ذخیره فایل متنی'))),
  TextButton(onPressed:links.isEmpty||busy?null:() async {final sorted=links.toList();await Clipboard.setData(ClipboardData(text:sorted.join('\n')));if(mounted)setState(()=>status=tr('Copied','لینک‌ها کپی شدند'));},child:Text(tr('Copy all','کپی همه لینک‌ها'))),
  TextButton(onPressed:busy?null:()=>setState(links.clear),child:Text(tr('Clear','پاک کردن'))),
- Expanded(child:ListView.builder(itemCount:links.length,itemBuilder:(context,index)=>ListTile(title:SelectableText(links.elementAt(index)))))
+ TextField(onChanged:(value)=>setState(()=>query=value),decoration:InputDecoration(labelText:tr('Search results','جستجو در نتایج'))),
+ Expanded(child:Builder(builder:(context){final filtered=links.where((link)=>link.toLowerCase().contains(query.toLowerCase())).toList();return ListView.builder(itemCount:filtered.length,itemBuilder:(context,index)=>ListTile(title:SelectableText(filtered[index])));}))
  ]))));
 }
