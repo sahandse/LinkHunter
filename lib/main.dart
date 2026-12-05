@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'extractor.dart';
+import 'package:http/http.dart' as http;
 
 void main() => runApp(MaterialApp(home: const Hunter(), debugShowCheckedModeBanner:false, theme: ThemeData(useMaterial3:true), darkTheme: ThemeData.dark(useMaterial3:true), themeMode: ThemeMode.system));
 class Hunter extends StatefulWidget {
@@ -39,6 +40,30 @@ class _HunterState extends State<Hunter> {
  }catch(e){if(mounted)setState(()=>status=e.toString());}
  finally{if(mounted)setState(()=>busy=false);}
  }
+ Future<void> scanUrl() async {
+ if(busy)return;
+ final uri=Uri.tryParse(base.text.trim());
+ if(uri==null || uri.scheme!='https' || uri.host.isEmpty || uri.userInfo.isNotEmpty){setState(()=>status=tr('Enter a valid HTTPS URL','آدرس HTTPS معتبر وارد کنید'));return;}
+ setState(()=>busy=true);
+ final client=http.Client();
+ try {
+ final request=http.Request('GET',uri)..followRedirects=false;
+ request.headers['Accept']='text/html';
+ final response=await client.send(request).timeout(const Duration(seconds:20));
+ if(response.statusCode!=200 || !(response.headers['content-type']??'').toLowerCase().contains('text/html')){throw Exception('HTTP ${response.statusCode}: HTML required');}
+ final bytes=<int>[];
+ await for(final chunk in response.stream.timeout(const Duration(seconds:20))){
+ if(bytes.length+chunk.length>5000000){throw Exception('HTML exceeds 5 MB');}
+ bytes.addAll(chunk);
+ }
+ final found=extractLinks(utf8.decode(bytes,allowMalformed:true),uri,formats);
+ final prefs=await SharedPreferences.getInstance();
+ await prefs.setStringList('lastLinks',found.toList());
+ await prefs.setInt('lastCount',found.length);
+ if(mounted)setState((){links.clear();links.addAll(found);status=tr('Found: ${found.length}','تعداد لینک‌ها: ${found.length}');});
+ }catch(e){if(mounted)setState(()=>status=e.toString());}
+ finally{client.close();if(mounted)setState(()=>busy=false);}
+ }
  Future<void> restore() async {
  final prefs=await SharedPreferences.getInstance();
  if(mounted)setState((){links.clear();links.addAll(prefs.getStringList('lastLinks')??[]);status=tr('Last scan restored','اسکن قبلی بازیابی شد');});
@@ -51,10 +76,11 @@ class _HunterState extends State<Hunter> {
  }catch(e){if(mounted)setState(()=>status=e.toString());}
  }
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('LinkHunter'),actions:[TextButton(onPressed:()=>setState(()=>persian=!persian),child:Text(persian?'EN':'فارسی'))]),body:Directionality(textDirection:persian?TextDirection.rtl:TextDirection.ltr,child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
- Text(tr('Extract URLs from authorized local HTML files','استخراج لینک از فایل‌های HTML مجاز')),
+ Text(tr('Extract URLs from authorized pages or HTML files','استخراج لینک از صفحات یا فایل‌های HTML مجاز')),
  TextField(enabled:!busy,controller:base,decoration:InputDecoration(labelText:tr('Base URL','آدرس اصلی سایت'),hintText:'https://example.org')),
  Wrap(children:[for(final f in ['mkv','mp4']) FilterChip(label:Text(f.toUpperCase()),selected:formats.contains(f),onSelected:busy?null:(v)=>setState(()=>v?formats.add(f):formats.remove(f)))]),
  FilledButton(onPressed:busy||formats.isEmpty?null:scan,child:Text(tr('Import HTML','انتخاب فایل HTML'))),
+ FilledButton(onPressed:busy||formats.isEmpty?null:scanUrl,child:Text(tr('Scan authorized URL','اسکن آدرس مجاز'))),
  if(busy)const LinearProgressIndicator(),
  Text('${links.length} ${tr('links','لینک')}'),
  TextButton(onPressed:busy?null:restore,child:Text(tr('Restore last scan','بازیابی اسکن قبلی'))),
