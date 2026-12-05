@@ -1,0 +1,54 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'extractor.dart';
+
+void main() => runApp(const MaterialApp(home: Hunter(), debugShowCheckedModeBanner:false));
+class Hunter extends StatefulWidget {
+ const Hunter({super.key});
+ @override State<Hunter> createState()=>_HunterState();
+}
+class _HunterState extends State<Hunter> {
+ final base=TextEditingController();
+ final formats=<String>{'mkv','mp4'};
+ final links=<String>{};
+ bool busy=false;
+ String status='';
+ @override void dispose(){base.dispose();super.dispose();}
+ Future<void> scan() async {
+ if(busy)return;
+ final uri=Uri.tryParse(base.text.trim());
+ if(uri==null || !['http','https'].contains(uri.scheme)||uri.host.isEmpty){setState(()=>status='Enter a valid base URL');return;}
+ setState(()=>busy=true);
+ try {
+ final picked=await FilePicker.platform.pickFiles(allowMultiple:true,type:FileType.custom,allowedExtensions:['html','htm'],withData:true);
+ if(picked==null)return;
+ final found=<String>{};
+ for(final file in picked.files){if(file.bytes!=null){found.addAll(extractLinks(utf8.decode(file.bytes!,allowMalformed:true),uri,formats));}}
+ final prefs=await SharedPreferences.getInstance();
+ await prefs.setInt('lastCount',found.length);
+ if(mounted)setState((){links.addAll(found);status='Found: ${found.length}';});
+ }catch(e){if(mounted)setState(()=>status=e.toString());}
+ finally{if(mounted)setState(()=>busy=false);}
+ }
+ Future<void> save() async {
+ try{
+ final sorted=links.toList()..sort();
+ final path=await FilePicker.platform.saveFile(fileName:'links.txt',bytes:Uint8List.fromList(utf8.encode(sorted.join('\n'))));
+ if(mounted)setState(()=>status=path==null?'Cancelled':'Saved');
+ }catch(e){if(mounted)setState(()=>status=e.toString());}
+ }
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('LinkHunter')),body:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
+ const Text('Extract URLs from authorized local HTML files'),
+ TextField(controller:base,decoration:const InputDecoration(labelText:'Base URL',hintText:'https://example.org')),
+ Wrap(children:[for(final f in ['mkv','mp4']) FilterChip(label:Text(f.toUpperCase()),selected:formats.contains(f),onSelected:busy?null:(v)=>setState(()=>v?formats.add(f):formats.remove(f)))]),
+ FilledButton(onPressed:busy||formats.isEmpty?null:scan,child:const Text('Import HTML')),
+ Text('${links.length} links'),
+ Text(status),
+ FilledButton(onPressed:links.isEmpty||busy?null:save,child:const Text('Export TXT')),
+ TextButton(onPressed:busy?null:()=>setState(links.clear),child:const Text('Clear')),
+ Expanded(child:ListView(children:[for(final link in links) ListTile(title:SelectableText(link))]))
+ ])));
+}
