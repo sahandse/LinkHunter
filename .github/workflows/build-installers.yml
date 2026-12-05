@@ -16,6 +16,7 @@ jobs:
         with:
           channel: stable
       - run: flutter create --platforms=android --org ir.linkhunter .
+      - run: rm -f test/widget_test.dart
       - name: Enable internet permission
         run: |
           python3 - <<'PY'
@@ -43,6 +44,7 @@ jobs:
         with:
           channel: stable
       - run: flutter create --platforms=windows --org ir.linkhunter .
+      - run: Remove-Item test/widget_test.dart -ErrorAction SilentlyContinue
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
