@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
+// Keep the legacy Material export for compatibility with older Flutter SDKs.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
