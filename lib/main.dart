@@ -7,7 +7,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'extractor.dart';
 
-void main() => runApp(const MaterialApp(home: Hunter(), debugShowCheckedModeBanner:false));
+void main() => runApp(MaterialApp(home: const Hunter(), debugShowCheckedModeBanner:false, theme: ThemeData(useMaterial3:true), darkTheme: ThemeData.dark(useMaterial3:true), themeMode: ThemeMode.system));
 class Hunter extends StatefulWidget {
  const Hunter({super.key});
  @override State<Hunter> createState()=>_HunterState();
@@ -31,9 +31,14 @@ class _HunterState extends State<Hunter> {
  for(final file in picked.files){if(file.bytes!=null){found.addAll(extractLinks(utf8.decode(file.bytes!,allowMalformed:true),uri,formats));}}
  final prefs=await SharedPreferences.getInstance();
  await prefs.setInt('lastCount',found.length);
+ await prefs.setStringList('lastLinks',found.toList()..sort());
  if(mounted)setState((){links.addAll(found);status='Found: ${found.length}';});
  }catch(e){if(mounted)setState(()=>status=e.toString());}
  finally{if(mounted)setState(()=>busy=false);}
+ }
+ Future<void> restore() async {
+ final prefs=await SharedPreferences.getInstance();
+ if(mounted)setState((){links.addAll(prefs.getStringList('lastLinks')??[]);status='Last scan restored';});
  }
  Future<void> save() async {
  try{
@@ -47,10 +52,12 @@ class _HunterState extends State<Hunter> {
  TextField(controller:base,decoration:const InputDecoration(labelText:'Base URL',hintText:'https://example.org')),
  Wrap(children:[for(final f in ['mkv','mp4']) FilterChip(label:Text(f.toUpperCase()),selected:formats.contains(f),onSelected:busy?null:(v)=>setState(()=>v?formats.add(f):formats.remove(f)))]),
  FilledButton(onPressed:busy||formats.isEmpty?null:scan,child:const Text('Import HTML')),
+ if(busy)const LinearProgressIndicator(),
  Text('${links.length} links'),
+ TextButton(onPressed:busy?null:restore,child:const Text('Restore last scan')),
  Text(status),
  FilledButton(onPressed:links.isEmpty||busy?null:save,child:const Text('Export TXT')),
  TextButton(onPressed:busy?null:()=>setState(links.clear),child:const Text('Clear')),
- Expanded(child:ListView(children:[for(final link in links) ListTile(title:SelectableText(link))]))
+ Expanded(child:ListView.builder(itemCount:links.length,itemBuilder:(context,index)=>ListTile(title:SelectableText(links.elementAt(index)))))
  ])));
 }
