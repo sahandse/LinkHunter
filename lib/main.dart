@@ -20,6 +20,9 @@ class _HunterState extends State<Hunter> {
  final formats=<String>{'mkv','mp4'};
  final links=<String>{};
  int pages=0;
+ int discovered=0;
+ int completed=0;
+ int failures=0;
  bool busy=false;
  bool crawling=false;
  bool paused=false;
@@ -49,7 +52,7 @@ class _HunterState extends State<Hunter> {
  if(busy)return;
  final uri=Uri.tryParse(base.text.trim());
  if(uri==null || uri.scheme!='https' || uri.host.isEmpty || uri.userInfo.isNotEmpty){setState(()=>status=tr('Enter a valid HTTPS URL','آدرس HTTPS معتبر وارد کنید'));return;}
- setState((){busy=true;crawling=true;paused=false;cancelled=false;pages=0;links.clear();status='';});
+ setState((){busy=true;crawling=true;paused=false;cancelled=false;pages=0;discovered=1;completed=0;failures=0;links.clear();status='';});
  final client=http.Client();
  try {
  final pending=Queue<Uri>()..add(uri.removeFragment());
@@ -97,6 +100,7 @@ class _HunterState extends State<Hunter> {
  if(e.toString().contains('HTTP 429') || e.toString().contains('HTTP 403')){cancelled=true;}
  if(mounted)setState(()=>status=tr('Skipped pages: $failed','صفحات ناموفق: $failed'));
  }
+ if(mounted)setState((){discovered=queued.length;completed=seen.length-failed;failures=failed;});
  if(pending.isNotEmpty && !cancelled)await Future<void>.delayed(const Duration(seconds:2));
  }
  final prefs=await SharedPreferences.getInstance();
@@ -132,12 +136,34 @@ class _HunterState extends State<Hunter> {
  body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:760),child:LayoutBuilder(builder:(context,constraints)=>SingleChildScrollView(
  padding:const EdgeInsets.all(16),
  child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+ Card(child:Padding(padding:const EdgeInsets.all(20),child:Column(children:[
+ Row(children:[
+ SizedBox(width:92,height:92,child:Stack(alignment:Alignment.center,children:[
+ SizedBox.expand(child:CircularProgressIndicator(value:discovered==0?0.0:((completed+failures)/discovered).clamp(0.0,1.0).toDouble(),strokeWidth:8,backgroundColor:Theme.of(context).colorScheme.surfaceContainerHighest)),
+ Text(discovered==0?'0%':'${((completed+failures)*100/discovered).floor()}%',style:Theme.of(context).textTheme.headlineSmall),
+ ])),
+ const SizedBox(width:20),
+ Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+ Text(tr('Scan progress','پیشرفت استخراج'),style:Theme.of(context).textTheme.titleMedium),
+ Text(tr('Discovered pages','بر اساس صفحات شناسایی‌شده')),
+ Text(tr('Completed: $completed','انجام شده: $completed')),
+ Text(tr('Remaining: ${discovered-completed-failures}','باقی‌مانده: ${discovered-completed-failures}')),
+ Text(tr('Failed: $failures','ناموفق: $failures')),
+ ])),
+ ]),
+ const SizedBox(height:16),
+ Row(children:[for(final format in ['mkv','mp4']) Expanded(child:Padding(padding:const EdgeInsets.all(4),child:Column(children:[
+ Text(format.toUpperCase(),style:Theme.of(context).textTheme.labelLarge),
+ Text('${links.where((link)=>Uri.tryParse(link)?.path.toLowerCase().endsWith('.$format')??false).length}',style:Theme.of(context).textTheme.headlineSmall),
+ ])))]),
+ ]))),
+ const SizedBox(height:12),
  TextField(enabled:!busy,controller:base,keyboardType:TextInputType.url,textDirection:TextDirection.ltr,decoration:InputDecoration(labelText:tr('Website URL','آدرس سایت'),hintText:'https://example.org',border:const OutlineInputBorder(),prefixIcon:const Icon(Icons.link))),
  const SizedBox(height:12),
  Wrap(spacing:8,children:[for(final f in ['mkv','mp4']) FilterChip(label:Text(f.toUpperCase()),selected:formats.contains(f),onSelected:busy?null:(v)=>setState(()=>v?formats.add(f):formats.remove(f)))]),
  const SizedBox(height:12),
  FilledButton.icon(onPressed:busy||formats.isEmpty?null:scanUrl,icon:const Icon(Icons.search),label:Text(tr('Extract links','شروع استخراج لینک‌ها'))),
- if(busy)const LinearProgressIndicator(),
+
  if(crawling)Wrap(children:[
  TextButton(onPressed:cancelled?null:()=>setState(()=>paused=!paused),child:Text(paused?tr('Resume','ادامه'):tr('Pause','توقف موقت'))),
  TextButton(onPressed:cancelled?null:()=>setState((){cancelled=true;paused=false;}),child:Text(tr('Stop','توقف اسکن'))),
