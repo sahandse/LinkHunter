@@ -60,7 +60,7 @@ class _HunterState extends State<Hunter> {
  TextButton(onPressed:busy?null:restore,child:Text(tr('Restore last scan','بازیابی اسکن قبلی'))),
  Text(status),
  FilledButton(onPressed:links.isEmpty||busy?null:save,child:Text(tr('Export TXT','ذخیره فایل متنی'))),
- TextButton(onPressed:links.isEmpty||busy?null:() async {final sorted=links.toList();await Clipboard.setData(ClipboardData(text:ordered.join('\n')));if(mounted)setState(()=>status=tr('Copied','لینک‌ها کپی شدند'));},child:Text(tr('Copy all','کپی همه لینک‌ها'))),
+ TextButton(onPressed:links.isEmpty||busy?null:() async {final ordered=links.toList();await Clipboard.setData(ClipboardData(text:ordered.join('\n')));if(mounted)setState(()=>status=tr('Copied','لینک‌ها کپی شدند'));},child:Text(tr('Copy all','کپی همه لینک‌ها'))),
  TextButton(onPressed:busy?null:()=>setState(links.clear),child:Text(tr('Clear','پاک کردن'))),
  TextField(onChanged:(value)=>setState(()=>query=value),decoration:InputDecoration(labelText:tr('Search results','جستجو در نتایج'))),
  Expanded(child:Builder(builder:(context){final filtered=links.where((link)=>link.toLowerCase().contains(query.toLowerCase())).toList();return ListView.builder(itemCount:filtered.length,itemBuilder:(context,index)=>ListTile(title:SelectableText(filtered[index])));}))
