@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:collection';
 import 'package:flutter/services.dart';
 // Keep the legacy Material export for compatibility with older Flutter SDKs.
 // ignore: deprecated_member_use
@@ -51,20 +52,22 @@ class _HunterState extends State<Hunter> {
  setState((){busy=true;crawling=true;paused=false;cancelled=false;pages=0;links.clear();status='';});
  final client=http.Client();
  try {
- final pending=<Uri>[uri.removeFragment()];
+ final pending=Queue<Uri>()..add(uri.removeFragment());
+ final queued=<Uri>{uri.removeFragment()};
  final seen=<Uri>{};
  int failed=0;
  final found=<String>{};
- while(pending.isNotEmpty && seen.length<100 && !cancelled && mounted){
+ while(pending.isNotEmpty && !cancelled && mounted){
  while(paused && !cancelled && mounted){await Future<void>.delayed(const Duration(milliseconds:200));}
  if(cancelled || !mounted)break;
- final page=pending.removeAt(0);
+ final page=pending.removeFirst();
  if(!seen.add(page))continue;
  if(mounted)setState(()=>pages=seen.length);
  if(mounted)setState(()=>status=tr('Pages: ${seen.length} | Links: ${found.length}','صفحات: ${seen.length} | لینک‌ها: ${found.length}'));
  try {
  final request=http.Request('GET',page)..followRedirects=false;
  request.headers['Accept']='text/html';
+ request.headers['User-Agent']='LinkHunter/1.0';
  final response=await client.send(request).timeout(const Duration(seconds:20));
  if(response.statusCode!=200 || !(response.headers['content-type']??'').toLowerCase().contains('text/html')){throw Exception('HTTP ${response.statusCode}: HTML required');}
  final bytes=<int>[];
@@ -75,17 +78,23 @@ class _HunterState extends State<Hunter> {
  final source=utf8.decode(bytes,allowMalformed:true);
  found.addAll(extractLinks(source,page,formats));
  if(mounted)setState(()=>links.addAll(found));
+ if(seen.length%20==0){
+ final checkpoint=await SharedPreferences.getInstance();
+ await checkpoint.setStringList('lastLinks',found.toList());
+ await checkpoint.setInt('lastCount',found.length);
+ }
  for(final a in html.parse(source).querySelectorAll('a[href]')){
  final raw=a.attributes['href'];
  if(raw==null)continue;
  final next=page.resolve(raw).removeFragment();
- if(next.scheme!='https' || next.host.isEmpty || next.origin!=uri.origin || next.userInfo.isNotEmpty || seen.contains(next) || pending.contains(next))continue;
+ if(next.scheme!='https' || next.host.isEmpty || next.origin!=uri.origin || next.userInfo.isNotEmpty || queued.contains(next))continue;
  final path=next.path.toLowerCase();
  if(path.split('/').last.contains('.') && !['.html','.htm','.php','.aspx'].any((ext)=>path.endsWith(ext)))continue;
- if(pending.length<1000)pending.add(next);
+ if(queued.add(next))pending.add(next);
  }
  }catch(e){
  failed++;
+ if(e.toString().contains('HTTP 429') || e.toString().contains('HTTP 403')){cancelled=true;}
  if(mounted)setState(()=>status=tr('Skipped pages: $failed','صفحات ناموفق: $failed'));
  }
  if(pending.isNotEmpty && !cancelled)await Future<void>.delayed(const Duration(seconds:2));
