@@ -17,6 +17,8 @@ class _HunterState extends State<Hunter> {
  final formats=<String>{'mkv','mp4'};
  final links=<String>{};
  bool busy=false;
+ bool persian=true;
+ String tr(String en,String fa)=>persian?fa:en;
  String status='';
  @override void dispose(){base.dispose();super.dispose();}
  Future<void> scan() async {
@@ -47,17 +49,17 @@ class _HunterState extends State<Hunter> {
  if(mounted)setState(()=>status=path==null?'Cancelled':'Saved');
  }catch(e){if(mounted)setState(()=>status=e.toString());}
  }
- @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('LinkHunter')),body:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
- const Text('Extract URLs from authorized local HTML files'),
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('LinkHunter'),actions:[TextButton(onPressed:()=>setState(()=>persian=!persian),child:Text(persian?'EN':'فارسی'))]),body:Directionality(textDirection:persian?TextDirection.rtl:TextDirection.ltr,child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
+ Text(tr('Extract URLs from authorized local HTML files','استخراج لینک از فایل‌های HTML مجاز')),
  TextField(controller:base,decoration:const InputDecoration(labelText:'Base URL',hintText:'https://example.org')),
  Wrap(children:[for(final f in ['mkv','mp4']) FilterChip(label:Text(f.toUpperCase()),selected:formats.contains(f),onSelected:busy?null:(v)=>setState(()=>v?formats.add(f):formats.remove(f)))]),
- FilledButton(onPressed:busy||formats.isEmpty?null:scan,child:const Text('Import HTML')),
+ FilledButton(onPressed:busy||formats.isEmpty?null:scan,child:Text(tr('Import HTML','انتخاب فایل HTML'))),
  if(busy)const LinearProgressIndicator(),
- Text('${links.length} links'),
- TextButton(onPressed:busy?null:restore,child:const Text('Restore last scan')),
+ Text('${links.length} ${tr('links','لینک')}'),
+ TextButton(onPressed:busy?null:restore,child:Text(tr('Restore last scan','بازیابی اسکن قبلی'))),
  Text(status),
- FilledButton(onPressed:links.isEmpty||busy?null:save,child:const Text('Export TXT')),
- TextButton(onPressed:busy?null:()=>setState(links.clear),child:const Text('Clear')),
+ FilledButton(onPressed:links.isEmpty||busy?null:save,child:Text(tr('Export TXT','ذخیره فایل متنی'))),
+ TextButton(onPressed:busy?null:()=>setState(links.clear),child:Text(tr('Clear','پاک کردن'))),
  Expanded(child:ListView.builder(itemCount:links.length,itemBuilder:(context,index)=>ListTile(title:SelectableText(links.elementAt(index)))))
- ])));
+ ]))));
 }
